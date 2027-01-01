@@ -1,0 +1,48 @@
+name: build
+on: [push, workflow_dispatch]
+
+env:
+  FLUTTER_VERSION: "3.50.4"
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+      - run: bash tools/patch_webrtc.sh
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      # Masih memakai kunci debug (berubah tiap build). Keystore tetap menyusul.
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HT-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+
+  ios:
+    runs-on: macos-latest
+    needs: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+      - run: bash tools/patch_webrtc.sh
+      - run: flutter pub get
+      - run: flutter build ios --release --no-codesign
+      - run: |
+          mkdir Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          zip -qry HT-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HT-unsigned-ipa
+          path: HT-unsigned.ipa

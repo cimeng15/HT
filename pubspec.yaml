@@ -1,0 +1,24 @@
+name: ht
+description: Interkom motor driver dan penumpang lewat hotspot.
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_webrtc: 1.8.0
+
+# Dibuat oleh tools/patch_webrtc.sh. Jalankan script itu sebelum `flutter pub get`.
+dependency_overrides:
+  flutter_webrtc:
+    path: third_party/flutter_webrtc
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
