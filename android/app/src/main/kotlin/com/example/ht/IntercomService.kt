@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
@@ -14,6 +15,8 @@ import android.os.PowerManager
 /** Menjaga mikrofon dan jaringan tetap jalan saat layar mati. */
 class IntercomService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
+
+    private var wifiLock: WifiManager.WifiLock? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -46,12 +49,22 @@ class IntercomService : Service() {
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ht:intercom")
                 .apply { acquire() }
         }
+        if (wifiLock == null) {
+            // Cegah WiFi masuk mode hemat daya saat layar mati.
+            @Suppress("DEPRECATION")
+            val mode = WifiManager.WIFI_MODE_FULL_HIGH_PERF
+            wifiLock = applicationContext.getSystemService(WifiManager::class.java)
+                .createWifiLock(mode, "ht:intercom")
+                .apply { acquire() }
+        }
         return START_NOT_STICKY
     }
 
     override fun onDestroy() {
         wakeLock?.release()
         wakeLock = null
+        wifiLock?.release()
+        wifiLock = null
         super.onDestroy()
     }
 }

@@ -10,11 +10,17 @@ Future<bool> prepareAndroid() async =>
     !Platform.isAndroid ||
     (await _channel.invokeMethod<bool>('requestPermissions') ?? false);
 
-/// [bindWifi] hanya untuk HP penumpang.
-Future<void> startAndroidService({required bool bindWifi}) async {
+/// Nama HP yang tampil di HP lain.
+Future<String> deviceName() async {
   if (Platform.isAndroid) {
-    await _channel.invokeMethod<void>('start', {'bindWifi': bindWifi});
+    return await _channel.invokeMethod<String>('deviceName') ?? 'Android';
   }
+  final host = Platform.localHostname;
+  return host.isEmpty || host == 'localhost' ? 'iPhone' : host;
+}
+
+Future<void> startAndroidService() async {
+  if (Platform.isAndroid) await _channel.invokeMethod<void>('start');
 }
 
 Future<void> stopAndroidService() async {

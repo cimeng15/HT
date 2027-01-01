@@ -11,9 +11,10 @@ flutter pub get
 
 Flutter dikunci di 3.50.4. Build APK dan IPA tanpa tanda tangan lewat GitHub Actions.
 
-## Uji Tahap 1 (dua HP Android)
+## Memakai
 
-1. HP driver: nyalakan hotspot, buka HT, pilih Driver.
-2. HP penumpang: sambung ke hotspot itu, buka HT, pilih Penumpang.
+1. Nyalakan hotspot di satu HP, sambungkan HP lain (atau pakai WiFi yang sama).
+2. Buka HT di kedua HP, ketuk ikon HP lain, lalu pilih Terima di HP itu.
+3. Berikutnya cukup buka HT, tersambung sendiri.
 
-Belum ada pairing: siapa pun di hotspot yang membuka HT bisa tersambung.
+"Lupakan perangkat" ada di menu kanan atas. Lakukan di kedua HP sebelum memasangkan ulang.

@@ -7,7 +7,10 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -22,8 +25,11 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "requestPermissions" -> askPermissions(result)
+                    "deviceName" -> result.success("${Build.MANUFACTURER} ${Build.MODEL}")
                     "start" -> {
-                        if (call.argument<Boolean>("bindWifi") == true) bindWifi()
+                        // Tidak berpengaruh di HP hotspot: ia tidak punya jaringan WiFi.
+                        bindWifi()
+                        askBatteryExemption()
                         val service = Intent(this, IntercomService::class.java)
                         if (Build.VERSION.SDK_INT >= 26) startForegroundService(service)
                         else startService(service)
@@ -65,6 +71,21 @@ class MainActivity : FlutterActivity() {
         // Hanya mikrofon yang wajib.
         permissionResult?.success(granted(Manifest.permission.RECORD_AUDIO))
         permissionResult = null
+    }
+
+    // Tanpa ini, sebagian HP mematikan jaringan aplikasi saat layar dikunci.
+    private var askedBattery = false
+
+    private fun askBatteryExemption() {
+        if (askedBattery) return
+        askedBattery = true
+        if (getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)) return
+        startActivity(
+            Intent(
+                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                Uri.parse("package:$packageName"),
+            ),
+        )
     }
 
     // WiFi hotspot bisa dianggap tanpa internet, lalu data lewat seluler.

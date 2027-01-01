@@ -1,6 +1,9 @@
+import 'dart:convert';
 import 'dart:io';
 
-/// Alamat privat (RFC 1918), tempat hotspot HP berada.
+import 'pairing.dart';
+
+/// Alamat privat (RFC 1918), tempat hotspot dan WiFi rumah berada.
 bool isPrivate(String ip) {
   final p = ip.split('.').map(int.parse).toList();
   return p[0] == 10 ||
@@ -8,18 +11,16 @@ bool isPrivate(String ip) {
       (p[0] == 192 && p[1] == 168);
 }
 
-/// IP terakhir dulu, lalu seluruh /24 dari tiap alamat sendiri.
-/// Tidak menganggap gateway selalu .1.
-List<String> candidates(List<String> ownIps, {String? lastIp}) {
-  final result = <String>{?lastIp};
+/// Seluruh /24 dari tiap alamat sendiri. Tidak menganggap gateway selalu .1.
+List<String> candidates(List<String> ownIps) {
+  final result = <String>{};
   for (final own in ownIps.where(isPrivate)) {
     final prefix = own.substring(0, own.lastIndexOf('.'));
     for (var host = 1; host < 255; host++) {
-      final ip = '$prefix.$host';
-      if (ip != own) result.add(ip);
+      result.add('$prefix.$host');
     }
   }
-  return result.toList();
+  return result.difference(ownIps.toSet()).toList();
 }
 
 Future<List<String>> ownAddresses() async {
@@ -36,25 +37,51 @@ Future<List<String>> ownAddresses() async {
   ];
 }
 
-Future<Socket?> findDriver(int port, {String? lastIp}) async {
-  final list = candidates(await ownAddresses(), lastIp: lastIp);
-  const batch = 32;
-  for (var start = 0; start < list.length; start += batch) {
-    final sockets = await Future.wait([
-      for (final ip in list.skip(start).take(batch))
-        Socket.connect(
-          ip,
-          port,
-          timeout: const Duration(milliseconds: 600),
-        ).then<Socket?>((s) => s, onError: (_) => null),
-    ]);
-    final found = sockets.nonNulls.toList();
-    if (found.isNotEmpty) {
-      for (final extra in found.skip(1)) {
-        extra.destroy();
-      }
-      return found.first;
+/// Tanya "siapa kamu" ke satu alamat. null kalau bukan HT.
+Future<Device?> probe(String ip, int port) async {
+  Socket? socket;
+  try {
+    socket = await Socket.connect(
+      ip,
+      port,
+      timeout: const Duration(milliseconds: 700),
+    );
+    socket.write('${jsonEncode({'type': 'who'})}\n');
+    final lines = socket
+        .cast<List<int>>()
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .timeout(const Duration(seconds: 2));
+    await for (final line in lines) {
+      final m = jsonDecode(line);
+      if (m is! Map || m['type'] != 'iam') continue;
+      return Device(
+        id: m['id'] as String,
+        name: m['name'] as String,
+        platform: m['platform'] as String,
+        ip: ip,
+      );
     }
+  } catch (_) {
+    // Tidak ada yang mendengarkan, atau bukan HT.
+  } finally {
+    socket?.destroy();
   }
   return null;
+}
+
+/// Pindai jaringan. [ownId] dikecualikan.
+Future<List<Device>> scan(int port, {required String ownId}) async {
+  final list = candidates(await ownAddresses());
+  const batch = 48;
+  final found = <String, Device>{};
+  for (var start = 0; start < list.length; start += batch) {
+    final results = await Future.wait([
+      for (final ip in list.skip(start).take(batch)) probe(ip, port),
+    ]);
+    for (final device in results.nonNulls) {
+      if (device.id != ownId) found[device.id] = device;
+    }
+  }
+  return found.values.toList();
 }
